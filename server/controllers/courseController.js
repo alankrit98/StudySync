@@ -1,12 +1,14 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const Course = require("../models/Course");
 const axios = require("axios");
+const connectDB = require('../db');
 
 // Initialize Gemini
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
 const searchYouTube = async (query) => {
+  await connectDB();
   try {
     const response = await axios.get(
       `https://www.googleapis.com/youtube/v3/search`,
@@ -31,6 +33,7 @@ const searchYouTube = async (query) => {
 };
 
 exports.createCourse = async (req, res) => {
+  await connectDB();
   try {
     const { topic, userEmail } = req.body;
 
@@ -101,9 +104,8 @@ exports.createCourse = async (req, res) => {
   }
 };
 
-// ... existing imports and createCourse function
-
 exports.getChapterContent = async (req, res) => {
+  await connectDB();
   try {
     const { courseId, chapterId } = req.body;
 
@@ -184,6 +186,7 @@ exports.getChapterContent = async (req, res) => {
 };
 
 exports.generateQuiz = async (req, res) => {
+  await connectDB();
   try {
     const { topic } = req.body;
     
@@ -220,6 +223,7 @@ exports.generateQuiz = async (req, res) => {
 };
 
 exports.getUserCourses = async (req, res) => {
+  await connectDB();
   try {
     const { email } = req.params;
     // Fetch courses sorted by newest first
@@ -231,6 +235,7 @@ exports.getUserCourses = async (req, res) => {
 };
 
 exports.askQuestion = async (req, res) => {
+  await connectDB();
   try {
     const { question, chapterId, courseId } = req.body;
 
@@ -280,6 +285,7 @@ exports.askQuestion = async (req, res) => {
 };
 
 exports.markChapterCompleted = async (req, res) => {
+  await connectDB();
   try {
     const { courseId, chapterId } = req.body;
 
@@ -309,6 +315,7 @@ exports.markChapterCompleted = async (req, res) => {
 };
 
 exports.getCourseById = async (req, res) => {
+  await connectDB();
   try {
     const { courseId } = req.params;
     const course = await Course.findById(courseId);
@@ -323,6 +330,7 @@ exports.getCourseById = async (req, res) => {
 };
 
 exports.generateFlashcards = async (req, res) => {
+  await connectDB();
   try {
     const { topic } = req.body;
     

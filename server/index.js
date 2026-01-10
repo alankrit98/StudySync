@@ -18,10 +18,10 @@ app.use(express.json());
 // Routes
 app.use('/api/courses', courseRoutes);
 
-// Database Connection
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB Connected"))
-  .catch((err) => console.error("❌ DB Error:", err));
+// // Database Connection
+// mongoose.connect(process.env.MONGO_URI)
+//   .then(() => console.log("✅ MongoDB Connected"))
+//   .catch((err) => console.error("❌ DB Error:", err));
 
 // Basic Route to Test
 app.get('/', (req, res) => {
