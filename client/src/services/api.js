@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api/courses';
+const API_URL = import.meta.env.VITE_BACKEND_URL 
+  ? `${import.meta.env.VITE_BACKEND_URL}/api/courses`
+  : 'http://localhost:5000/api/courses';
 
 export const createCourse = async (topic, userEmail) => {
   const response = await axios.post(`${API_URL}/create`, { topic, userEmail });
