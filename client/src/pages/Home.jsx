@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createCourse } from "../services/api";
 import { Loader2, BookOpen } from "lucide-react";
-import { useUser } from "@clerk/clerk-react";
+import { useUser, SignedIn, SignedOut, SignInButton } from "@clerk/clerk-react";
 
 const Home = () => {
   const [topic, setTopic] = useState("");
@@ -32,12 +32,24 @@ const Home = () => {
   return (
     <div className="min-h-screen bg-gray-900 text-white flex flex-col items-center justify-center p-4">
 <div className="absolute top-4 right-4">
-  <button 
-    onClick={() => navigate('/dashboard')}
-    className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg border border-gray-700"
-  >
-    My Dashboard
-  </button>
+  {/* If User is Logged In -> Show Dashboard Button */}
+        <SignedIn>
+          <button 
+            onClick={() => navigate('/dashboard')}
+            className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg border border-gray-700 font-semibold"
+          >
+            My Dashboard
+          </button>
+        </SignedIn>
+
+        {/* If User is Logged Out -> Show Login Button */}
+        <SignedOut>
+          <SignInButton mode="modal">
+            <button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-bold shadow-lg transition-transform transform hover:scale-105">
+              Login / Signup
+            </button>
+          </SignInButton>
+        </SignedOut>
 </div>
       <div className="text-center max-w-2xl">
         <div className="flex justify-center mb-6">

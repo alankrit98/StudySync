@@ -300,7 +300,7 @@ exports.markChapterCompleted = async (req, res) => {
     if (!chapterFound) return res.status(404).json({ error: "Chapter not found" });
 
     await course.save();
-    res.json({ message: "Progress updated" });
+    res.json({ message: "Progress updated", xpGained: 10 });
 
   } catch (error) {
     console.error("Progress Error:", error);
@@ -319,5 +319,34 @@ exports.getCourseById = async (req, res) => {
   } catch (error) {
     console.error("Error fetching course:", error);
     res.status(500).json({ error: "Failed to fetch course" });
+  }
+};
+
+exports.generateFlashcards = async (req, res) => {
+  try {
+    const { topic } = req.body;
+    
+    const prompt = `
+      Create 5 flashcards for the topic: "${topic}".
+      Output strictly JSON array of objects.
+      Format:
+      [
+        {
+          "front": "Question or Concept?",
+          "back": "Answer or Definition"
+        }
+      ]
+    `;
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text().replace(/```json|```/g, '').trim();
+    
+    const flashcards = JSON.parse(text);
+    res.json(flashcards);
+
+  } catch (error) {
+    console.error("Flashcard Error:", error);
+    res.status(500).json({ error: "Failed to generate flashcards" });
   }
 };
