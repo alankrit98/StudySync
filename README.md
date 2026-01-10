@@ -2,7 +2,7 @@
 
 **StudySync AI** is a full-stack LMS (Learning Management System) that uses Generative AI to create personalized courses on any topic. Unlike static course platforms, StudySync generates syllabi, chapters, and quizzes on the fly, tailored to the user's request.
 
-![Project Screenshot]()
+![Project Screenshot](https://github.com/alankrit98/StudySync/blob/main/screenshots/Dashboard.png)
 
 ## ✨ Key Features
 
@@ -32,7 +32,7 @@
 
 ### 1. Clone the repository
 ```
-git clone [https://github.com/your-username/studysync-ai.git](https://github.com/your-username/studysync-ai.git)
+git clone https://github.com/your-username/studysync-ai.git
 cd studysync-ai
 ```
 
@@ -63,10 +63,12 @@ Start the client: npm run dev
 ## 📸 Screenshots
 | **Course Generation** | **Course View** |
 |:---:|:---:|
-| ![Course Generate](https://github.com/alankrit98/) | ![Course View](https://github.com/alankrit98/) |
+| ![Course Generate](https://github.com/alankrit98/StudySync/blob/main/screenshots/Course%20Generate.png) | ![Course View](https://github.com/alankrit98/StudySync/blob/main/screenshots/Course%20Page.png) |
 
 
 ## 🔮 Future Improvements
 [ ] PDF Export for completed courses.
+
 [ ] Community marketplace to share generated courses.
+
 [ ] Voice mode for the AI Tutor.
