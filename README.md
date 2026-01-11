@@ -67,8 +67,7 @@ Start the client: npm run dev
 
 
 ## 🔮 Future Improvements
-[ ] PDF Export for completed courses.
+- Community marketplace to share generated courses.
+- Voice mode for the AI Tutor.
 
-[ ] Community marketplace to share generated courses.
-
-[ ] Voice mode for the AI Tutor.
+---
