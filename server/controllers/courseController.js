@@ -35,150 +35,209 @@ const searchYouTube = async (query) => {
 exports.createCourse = async (req, res) => {
   await connectDB();
   try {
-    const { topic, userEmail } = req.body;
-
-    if (!topic || !userEmail) {
-      return res
-        .status(400)
-        .json({ error: "Topic and User Email are required" });
+    const { userEmail, topic } = req.body;
+    if (!topic) {
+      return res.status(400).json({ error: "Topic is required" });
     }
 
     console.log(`Generating course for: ${topic}`);
 
-    // 1. The Strict Prompt
-    // We explicitly tell the AI to match our MongoDB Schema structure
     const prompt = `
-      You are an expert curriculum designer. create a structured course for the topic: "${topic}".
+      You are an expert curriculum designer. Create a structured course for "${topic}".
       
-      Requirements:
-      1. Create exactly 3 distinct units.
-      2. Each unit must have exactly 3 chapters.
-      3. Output ONLY valid JSON. No markdown, no conversational text.
+      CRITICAL RULES:
+      1. Create EXACTLY 3 Units.
+      2. Create EXACTLY 3 Chapters per Unit.
+      3. Total chapters must be exactly 9.
+      4. Keep titles concise.
       
-      Structure your JSON exactly like this:
-      {
-        "title": "A catchy title for the course",
-        "category": "The general category (e.g., Web Dev, Science)",
-        "courseOutline": [
-          {
-            "unitTitle": "Name of the Unit",
-            "chapters": [
-              {
-                "chapterTitle": "Title of the chapter",
-                "chapterSummary": "A 1-sentence summary of what will be learned"
-              }
-            ]
-          }
-        ]
-      }
+      Output ONLY a JSON array with this structure:
+      [
+        {
+          "unitTitle": "Unit 1: Introduction",
+          "chapters": [
+            { "chapterTitle": "Chapter 1 Title", "chapterId": "unit1-chap1" },
+            { "chapterTitle": "Chapter 2 Title", "chapterId": "unit1-chap2" },
+            { "chapterTitle": "Chapter 3 Title", "chapterId": "unit1-chap3" }
+          ]
+        },
+        ... (Unit 2 and Unit 3)
+      ]
+      Do not add any markdown formatting like \`\`\`json. Just the raw JSON array.
     `;
 
-    // 2. Call AI
     const result = await model.generateContent(prompt);
     const response = await result.response;
-    const text = response.text();
+    let text = response.text();
 
-    // 3. Clean the Response (CRITICAL STEP)
-    // Gemini often wraps JSON in ```json ... ```. We must strip that.
-    const cleanedJson = text.replace(/```json|```/g, "").trim();
+    // --- CLEANUP LOGIC ---
+    // 1. Remove Markdown code blocks (```json ... ```)
+    text = text.replace(/```json/g, '').replace(/```/g, '').trim();
 
-    // 4. Parse JSON
-    const courseData = JSON.parse(cleanedJson);
+    // 2. Debugging: If it fails, we need to see WHY
+    let courseOutline;
+    try {
+      courseOutline = JSON.parse(text);
+    } catch (parseError) {
+      console.error("JSON PARSE ERROR:", parseError.message);
+      console.log("RAW AI RESPONSE:", text); // <--- This will show you exactly what broke
+      return res.status(500).json({ error: "AI generated invalid JSON. Please try again." });
+    }
 
-    // 5. Save to Database
-    const newCourse = await Course.create({
-      title: courseData.title,
-      category: courseData.category,
-      courseOutline: courseData.courseOutline,
-      userEmail: userEmail,
+    // 3. Create the Course in DB
+    const course = new Course({
+      userEmail,
+      title: topic,
+      category: "AI Generated",
+      courseOutline
     });
 
-    console.log("Course Saved:", newCourse._id);
-    res.status(201).json(newCourse);
+    await course.save();
+    res.json(course);
+
   } catch (error) {
     console.error("AI/DB Error:", error);
-    res.status(500).json({
-      error: "Failed to generate course",
-      details: error.message,
-    });
+    res.status(500).json({ error: "Failed to create course" });
   }
 };
 
 exports.getChapterContent = async (req, res) => {
-  await connectDB();
   try {
     const { courseId, chapterId } = req.body;
 
-    // 1. Find the Course
+    if (!courseId || !chapterId) {
+      return res.status(400).json({ error: "Missing courseId or chapterId" });
+    }
+    
+    // Ensure DB is connected
+    const Course = require('../models/Course'); // Ensure Course model is imported
+    // await connectDB(); // Uncomment if you use the manual connect function
+
     const course = await Course.findById(courseId);
     if (!course) {
       return res.status(404).json({ error: "Course not found" });
     }
 
-    // 2. Find the specific Chapter inside the nested arrays
-    // We loop through units to find the matching chapterId
-    let selectedChapter = null;
-    let parentUnit = null;
+    // Find the specific chapter
+    let chapter = null;
+    let unitIndex = -1;
+    let chapterIndex = -1;
 
-    for (const unit of course.courseOutline) {
-      const chapter = unit.chapters.id(chapterId); // Mongoose helper method
-      if (chapter) {
-        selectedChapter = chapter;
-        parentUnit = unit;
-        break;
-      }
-    }
+    course.courseOutline.forEach((unit, uIndex) => {
+      unit.chapters.forEach((chap, cIndex) => {
+        if (String(chap._id) === chapterId || chap.chapterId === chapterId) {
+          chapter = chap;
+          unitIndex = uIndex;
+          chapterIndex = cIndex;
+        }
+      });
+    });
 
-    if (!selectedChapter) {
-      return res.status(404).json({ error: "Chapter not found" });
-    }
+    if (!chapter) return res.status(404).json({ error: "Chapter not found" });
 
-    // 3. Check if content already exists (Don't use AI if we have it)
-    if (selectedChapter.content && selectedChapter.content.length > 10) {
-      console.log("Found cached content, returning DB result...");
-      return res.json({
-        content: selectedChapter.content,
-        videoId: selectedChapter.videoId,
+    // 1. IF CONTENT EXISTS, RETURN IT (DB Cache)
+    if (chapter.content && chapter.flashcards && chapter.flashcards.length > 0) {
+      return res.json({ 
+        content: chapter.content, 
+        videoId: chapter.videoId,
+        flashcards: chapter.flashcards,
+        quiz: chapter.quiz 
       });
     }
 
-    console.log(`Generating content for: ${selectedChapter.chapterTitle}`);
-
-    // 4. Generate Content via AI
+    // 2. GENERATE NEW CONTENT
+    console.log(`Generating content for: ${chapter.chapterTitle}`);
+    
     const prompt = `
-      You are a strict technical tutor.
-      Topic: "${selectedChapter.chapterTitle}"
-      Context: This is a chapter in a course titled "${course.title}".
+      You are an expert Professor and Technical Writer. 
+      Generate a COMPREHENSIVE and DETAILED tutorial for the chapter: "${chapter.chapterTitle}" 
+      part of the course: "${course.title}".
+
+      Rules for Content Quality:
+      1. **Depth:** Do not just summarize. Explain concepts in depth with "Why" and "How".
+      2. **Structure:** Use clear Markdown headings (#, ##, ###).
+      3. **Examples:** You MUST include practical examples, real-world analogies, or code snippets (if technical).
+      4. **Length:** The content should be substantial (at least 400-600 words) and cover the topic fully.
       
-      Output Format:
-      Write a detailed educational article in Markdown format.
-      - Use headings (#, ##) for structure.
-      - Include code blocks where relevant (using \`\`\`).
-      - Keep it engaging and clear.
-      - Do NOT wrap the output in JSON or extra quotes. Just the raw Markdown.
+      Strictly output valid JSON with this structure:
+      {
+        "content": "# ${chapter.chapterTitle}\\n\\n## Introduction\\n(Write a clear intro)...\\n\\n## Core Concepts\\n(Detailed explanation)...\\n\\n## Practical Application\\n(Examples or Code)...\\n\\n## Summary\\n(Key takeaways)",
+        
+        "videoId": "Search query for youtube video related to ${chapter.chapterTitle}",
+        
+        "flashcards": [
+          { "front": "Concept Question?", "back": "Detailed Answer" }, 
+          { "front": "Concept Question?", "back": "Detailed Answer" },
+          { "front": "Concept Question?", "back": "Detailed Answer" },
+          { "front": "Concept Question?", "back": "Detailed Answer" },
+          { "front": "Concept Question?", "back": "Detailed Answer" }
+        ],
+        
+        "quiz": [
+          { "question": "Challenging Question 1?", "options": ["A", "B", "C", "D"], "answer": "Correct Option Text" },
+          { "question": "Challenging Question 2?", "options": ["A", "B", "C", "D"], "answer": "Correct Option Text" },
+          { "question": "Challenging Question 3?", "options": ["A", "B", "C", "D"], "answer": "Correct Option Text" }
+        ]
+      }
     `;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text();
+    // OPTION: Enable JSON Mode to prevent syntax errors
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: "application/json", // <--- THIS FORCES CLEAN JSON
+      }
+    });
 
-    let videoId = null;
+    const response = await result.response;
+    let text = response.text();
+
+    // --- CLEANUP & PARSE ---
+    // Remove markdown code blocks just in case
+    text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+
+    let output;
     try {
-      // Search specifically for "Chapter Title + Course Title" to get good results
-      videoId = await searchYouTube(
-        `${selectedChapter.chapterTitle} ${course.title} tutorial`
-      );
+      output = JSON.parse(text);
     } catch (err) {
-      console.log("Video fetch failed, skipping...");
+      console.error("JSON PARSE ERROR:", err);
+      console.log("RAW TEXT:", text); // Log the raw text to see where it broke
+      return res.status(500).json({ error: "AI produced invalid JSON" });
     }
 
-    // 5. Update Database
-    selectedChapter.content = text;
-    selectedChapter.videoId = videoId;
+    // 3. SEARCH YOUTUBE (Separate Free API)
+    let videoId = null;
+    try {
+      const axios = require('axios'); // Ensure axios is imported at top of file
+      const videoRes = await axios.get(`https://www.googleapis.com/youtube/v3/search`, {
+        params: {
+          part: "snippet",
+          q: output.videoId || chapter.chapterTitle, 
+          key: process.env.YOUTUBE_API_KEY,
+          maxResults: 1,
+          type: "video",
+        },
+      });
+      videoId = videoRes.data.items[0]?.id?.videoId;
+    } catch (err) {
+      console.error("YouTube Search Failed", err.message);
+    }
+
+    // 4. SAVE TO DB
+    course.courseOutline[unitIndex].chapters[chapterIndex].content = output.content;
+    course.courseOutline[unitIndex].chapters[chapterIndex].videoId = videoId;
+    course.courseOutline[unitIndex].chapters[chapterIndex].flashcards = output.flashcards;
+    course.courseOutline[unitIndex].chapters[chapterIndex].quiz = output.quiz;
 
     await course.save();
 
-    res.json({ content: text, videoId: videoId });
+    res.json({ 
+      content: output.content, 
+      videoId: videoId,
+      flashcards: output.flashcards,
+      quiz: output.quiz 
+    });
+
   } catch (error) {
     console.error("Content Gen Error:", error);
     res.status(500).json({ error: "Failed to generate content" });

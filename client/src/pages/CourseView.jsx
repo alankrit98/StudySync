@@ -16,6 +16,8 @@ import jsPDF from "jspdf";
 import Flashcards from "../components/Flashcards";
 import { Play, Pause, FileText, Download } from "lucide-react";
 import confetti from "canvas-confetti";
+import { PDFDownloadLink } from "@react-pdf/renderer";
+import CoursePDFDocument from "../components/CoursePDFDocument";
 
 const CourseView = () => {
   const { courseId } = useParams();
@@ -32,6 +34,8 @@ const CourseView = () => {
   const [completedChapters, setCompletedChapters] = useState(new Set());
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [pdfProgress, setPdfProgress] = useState("");
+  const [flashcards, setFlashcards] = useState([]);
+  const [quizData, setQuizData] = useState([]);
 
   // 2. EFFECT: Redirect Logic
   useEffect(() => {
@@ -95,6 +99,8 @@ const CourseView = () => {
       const data = await getChapterContent(courseId, chapter._id);
       setChapterContent(data.content);
       setVideoId(data.videoId);
+      setFlashcards(data.flashcards || []);
+      setQuizData(data.quiz || []);
     } catch (error) {
       console.error("Failed to load chapter", error);
       setChapterContent("## Error loading content. Please try again.");
@@ -331,23 +337,22 @@ const CourseView = () => {
             </button>
 
             {/* PDF Export Button (Fixed Variable Name) */}
-            <button
-              onClick={downloadCoursePDF}
-              disabled={!!pdfProgress} // Fix: Use pdfProgress
-              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2 min-w-[100px] justify-center"
+            <PDFDownloadLink
+              document={<CoursePDFDocument course={course} />}
+              fileName={`${course.title.replace(/\s+/g, "_")}_StudySync.pdf`}
+              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 w-fit transition-colors"
             >
-              {pdfProgress ? ( // Fix: Use pdfProgress
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  <span className="text-xs">{pdfProgress}</span>
-                </>
-              ) : (
-                <>
-                  <Download size={16} />
-                  <span>PDF</span>
-                </>
-              )}
-            </button>
+              {({ blob, url, loading, error }) =>
+                loading ? (
+                  "Preparing PDF..."
+                ) : (
+                  <>
+                    <Download size={20} />
+                    Download Course PDF
+                  </>
+                )
+              }
+            </PDFDownloadLink>
           </div>
 
           {/* 4. Progress Bar (Pinned to bottom) */}
@@ -438,10 +443,16 @@ const CourseView = () => {
               </div>
               {/* Flashcards Section */}
               <hr className="my-8 border-gray-700" />
-              <Flashcards chapterTitle={selectedChapter.chapterTitle} />
+              <Flashcards
+                cards={flashcards}
+                chapterTitle={selectedChapter.chapterTitle}
+              />
               {/* Quiz Section */}
               <hr className="my-8 border-gray-700" />
-              <Quiz chapterTitle={selectedChapter.chapterTitle} />
+              <Quiz
+                quizData={quizData}
+                chapterTitle={selectedChapter.chapterTitle}
+              />
             </div>
           )}
         </div>

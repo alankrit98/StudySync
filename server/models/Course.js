@@ -19,6 +19,19 @@ const chapterSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  flashcards: [
+    {
+      front: String,
+      back: String
+    }
+  ],
+  quiz: [
+    {
+      question: String,
+      options: [String],
+      answer: String 
+    }
+  ]
 });
 
 const unitSchema = new mongoose.Schema({
@@ -42,6 +55,7 @@ const courseSchema = new mongoose.Schema({
   category: {
     type: String,
     required: true,
+    default: "General"
   }, // e.g., "Programming", "Marketing"
   createdAt: {
     type: Date,
