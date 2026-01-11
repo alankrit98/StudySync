@@ -70,4 +70,9 @@ Start the client: npm run dev
 - Community marketplace to share generated courses.
 - Voice mode for the AI Tutor.
 
+## 🙌 Contributing
+Feel free to fork the repository and submit pull requests.
+
+> _“Create amazing content with the power of StudySync AI — which simplifies creativity.”_
+
 ---
